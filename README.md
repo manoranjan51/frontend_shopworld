@@ -65,6 +65,15 @@ This section has moved here: [https://facebook.github.io/create-react-app/docs/a
 
 This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
 
+## Deploying to Vercel
+
+1. Import the `frontend` Git repository into Vercel and leave the project root as `.`. If you instead import a repository whose root contains both `backend` and `frontend`, set the project root to `frontend`.
+2. Use `npm run build` as the build command and `build` as the output directory.
+3. Add `REACT_APP_API_URL` in the Vercel project's Environment Variables, with the value `https://backend-shopworld.onrender.com/api`. Apply it to each environment you deploy (Production, Preview, and Development as needed), then deploy.
+4. In the Render backend's environment settings, set `FRONTEND_URL` to the exact deployed Vercel origin (for example, `https://your-shopworld.vercel.app`, with no path). For additional frontend origins, set `FRONTEND_URLS` to a comma-separated list instead. Redeploy the backend after changing its environment.
+
+The Vercel rewrite in `vercel.json` sends frontend routes to the React app, so refreshing a route such as `/products/123` works after deployment. The API URL is read at build time; redeploy the frontend after changing it.
+
 ### `npm run build` fails to minify
 
 This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
