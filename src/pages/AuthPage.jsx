@@ -1,17 +1,33 @@
-import React, {useContext, useState} from "react";
+import React, {useContext, useEffect, useState} from "react";
 import {Link, Navigate, useLocation, useNavigate} from "react-router-dom";
 import {AuthContext} from "../context/AuthContext";
 
 const AuthPage = ({register = false}) => {
-  const {user, login, verifyLoginOtp, register: createAccount} = useContext(AuthContext);
+  const {
+    user,
+    login,
+    register: createAccount,
+    verifyRegistrationOtp,
+    resendRegistrationOtp,
+  } = useContext(AuthContext);
   const [form, setForm] = useState({name: "", email: "", password: ""});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [otpStep, setOtpStep] = useState(false);
   const [otp, setOtp] = useState("");
   const [notice, setNotice] = useState("");
+  const [resendRemaining, setResendRemaining] = useState(0);
   const navigate = useNavigate();
   const location = useLocation();
+
+  useEffect(() => {
+    if (!otpStep || resendRemaining <= 0) return undefined;
+    const timer = window.setTimeout(
+      () => setResendRemaining((remaining) => Math.max(remaining - 1, 0)),
+      1000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [otpStep, resendRemaining]);
 
   if (user?.token) return <Navigate to={user.role === "admin" ? "/admin" : "/account"} replace />;
 
@@ -26,16 +42,19 @@ const AuthPage = ({register = false}) => {
     setBusy(true);
     try {
       if (register) {
-        await createAccount(form.name.trim(), form.email.trim(), form.password);
-      } else if (otpStep) {
-        await verifyLoginOtp(form.email.trim(), otp);
-      } else {
-        const result = await login(form.email.trim(), form.password);
-        if (result.otpRequired) {
-          setOtpStep(true);
-          setNotice(result.message || "A sign-in code has been sent to your email.");
-          return;
+        if (otpStep) {
+          await verifyRegistrationOtp(form.email.trim(), otp);
+        } else {
+          const result = await createAccount(form.name.trim(), form.email.trim(), form.password);
+          if (result.otpRequired) {
+            setOtpStep(true);
+            setResendRemaining(30);
+            setNotice(result.message || "A verification code has been sent to your email.");
+            return;
+          }
         }
+      } else {
+        await login(form.email.trim(), form.password);
       }
       const returnLocation = location.state?.from;
       const destination = returnLocation
@@ -54,21 +73,15 @@ const AuthPage = ({register = false}) => {
     setNotice("");
     setBusy(true);
     try {
-      const result = await login(form.email.trim(), form.password);
-      setNotice(result.message || "A new sign-in code has been sent.");
+      const result = await resendRegistrationOtp(form.email.trim());
+      setNotice(result.message || "A new verification code has been sent.");
       setOtp("");
+      setResendRemaining(30);
     } catch (requestError) {
-      setError(requestError.message || "We couldn't resend your code. Please try again.");
+      setError(requestError.message || "We couldn't resend the verification code. Please try again.");
     } finally {
       setBusy(false);
     }
-  };
-
-  const changeEmail = () => {
-    setOtpStep(false);
-    setOtp("");
-    setError("");
-    setNotice("");
   };
 
   return (
@@ -193,7 +206,7 @@ const AuthPage = ({register = false}) => {
               : "Sign in to check out and keep an eye on your orders."}
           </p>
           <form className="auth-form" onSubmit={handleSubmit}>
-            {register && (
+            {register && !otpStep && (
               <label>
                 Your name
                 <input name="name" value={form.name} onChange={handleChange} autoComplete="name" required maxLength={80} />
@@ -219,7 +232,7 @@ const AuthPage = ({register = false}) => {
             )}
             {otpStep && (
               <>
-                <p className="otp-sent-to">We sent a 6-digit sign-in code to <strong>{form.email}</strong>.</p>
+                <p className="otp-sent-to">We sent a 6-digit verification code to <strong>{form.email}</strong>.</p>
                 <label>
                   Email verification code
                   <input
@@ -238,21 +251,35 @@ const AuthPage = ({register = false}) => {
             )}
             {notice && <p className="success-notice" role="status">{notice}</p>}
             {error && <p className="form-error" role="alert">{error}</p>}
-            <button className="form-submit" type="submit" disabled={busy}>
-              {busy ? "One moment..." : register ? "Create account" : otpStep ? "Verify and sign in" : "Continue"} <span aria-hidden="true">↗</span>
+            <button
+              className="form-submit"
+              type="submit"
+              disabled={busy || (register && otpStep && otp.length !== 6)}
+            >
+              {busy
+                ? "One moment..."
+                : register
+                  ? otpStep ? "Verify email" : "Register"
+                  : "Log in"} <span aria-hidden="true">↗</span>
             </button>
           </form>
-          {otpStep ? (
+          {register && otpStep ? (
             <div className="otp-actions">
-              <button type="button" className="text-button" onClick={resendCode} disabled={busy}>Resend code</button>
-              <button type="button" className="text-button" onClick={changeEmail}>Use a different email</button>
+              <button
+                type="button"
+                className="text-button"
+                onClick={resendCode}
+                disabled={busy || resendRemaining > 0}
+              >
+                {resendRemaining > 0 ? `Resend code in ${resendRemaining}s` : "Resend code"}
+              </button>
             </div>
-          ) : (
+          ) : !otpStep ? (
             <p className="auth-switch">
               {register ? "Already have an account?" : "New to ShopWorld?"}{" "}
               <Link to={register ? "/login" : "/register"}>{register ? "Sign in" : "Create an account"}</Link>
             </p>
-          )}
+          ) : null}
         </div>
         <div className="auth-aside">
           <span className="auth-aside-symbol" aria-hidden="true">✳</span>

@@ -22,18 +22,31 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const login = useCallback(async (email, password) => {
-    return apiRequest("/auth/login", {method: "POST", body: {email, password}});
-  }, []);
-
-  const verifyLoginOtp = useCallback(async (email, otp) => {
-    const userData = await apiRequest("/auth/login/verify", {method: "POST", body: {email, otp}});
+    const userData = await apiRequest("/auth/login", {
+      method: "POST",
+      body: {email, password},
+    });
     return saveUser(userData);
   }, [saveUser]);
 
   const register = useCallback(async (name, email, password) => {
-    const userData = await apiRequest("/auth/register", {method: "POST", body: {name, email, password}});
+    return apiRequest("/auth/register", {method: "POST", body: {name, email, password}});
+  }, []);
+
+  const verifyRegistrationOtp = useCallback(async (email, otp) => {
+    const userData = await apiRequest("/auth/register/verify-otp", {
+      method: "POST",
+      body: {email, otp},
+    });
     return saveUser(userData);
   }, [saveUser]);
+
+  const resendRegistrationOtp = useCallback(async (email) => {
+    return apiRequest("/auth/register/resend-otp", {
+      method: "POST",
+      body: {email},
+    });
+  }, []);
 
   const updateProfile = useCallback(async (name, email) => {
     const userData = await apiRequest("/auth/profile", {
@@ -64,7 +77,16 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   return (
-    <AuthContext.Provider value={useMemo(() => ({user, login, verifyLoginOtp, register, updateProfile, verifyProfileEmail, logout}), [user, login, verifyLoginOtp, register, updateProfile, verifyProfileEmail, logout])}>
+    <AuthContext.Provider value={useMemo(() => ({
+      user,
+      login,
+      register,
+      verifyRegistrationOtp,
+      resendRegistrationOtp,
+      updateProfile,
+      verifyProfileEmail,
+      logout,
+    }), [user, login, register, verifyRegistrationOtp, resendRegistrationOtp, updateProfile, verifyProfileEmail, logout])}>
       {children}
     </AuthContext.Provider>
   );
